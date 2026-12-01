@@ -360,11 +360,35 @@ addEventListener('keydown', e => {
 $('#cl').innerHTML = `<a href="mailto:${CFG.email}">Email <span>${CFG.email}</span></a>` + Object.entries(CFG.social).map(([k, v]) => `<a href="${v}" target="_blank" rel="noopener">${k}<span>↗</span></a>`).join('');
 $('#fn').innerHTML = links.map(l => `<a href="#${l.id}">${l.label}</a>`).join(''); $('#fs').innerHTML = Object.entries(CFG.social).map(([k, v]) => `<a href="${v}" target="_blank" rel="noopener"> ${k.toUpperCase()}</a>`).join('');
 $('#f').onsubmit = e => {
-    e.preventDefault(); const f = e.target; let ok = true;
-    [...f.elements].filter(x => x.name).forEach(x => { const v = x.value.trim(); let m = ''; if (!v) m = 'Bagian ini wajib diisi.'; else if (x.name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) m = 'Format emailnya belum valid.'; else if (x.name === 'message' && v.length < 10) m = 'Pesannya minimal 10 karakter, ya.'; x.nextElementSibling.textContent = m; x.setAttribute('aria-invalid', !!m); if (m) ok = false });
-    if (!ok) return; const d = Object.fromEntries(new FormData(f));
-    location.href = `mailto:${CFG.email}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.message + '\n\n— ' + d.name + ' (' + d.email + ')')}`;
-    $('#fm').textContent = 'Aplikasi email kamu bakal kebuka dengan pesan yang udah siap dikirim. Kalau nggak kebuka, email gua langsung di ' + CFG.email + '.'
+    e.preventDefault();
+    const f = e.currentTarget, status = $('#fm'), submit = $('.form-submit', f);
+    let ok = true;
+    [...f.querySelectorAll('[required]')].forEach(x => {
+        const v = x.value.trim();
+        let m = '';
+        if (!v) m = 'Bagian ini wajib diisi.';
+        else if (x.name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) m = 'Format emailnya belum valid.';
+        else if (x.name === 'message' && v.length < 10) m = 'Pesannya minimal 10 karakter, ya.';
+        x.nextElementSibling.textContent = m;
+        x.setAttribute('aria-invalid', !!m);
+        if (m) ok = false;
+    });
+    if (!ok) return;
+
+    submit.disabled = true;
+    status.textContent = 'Lagi mengirim pesan...';
+    fetch(f.action, { method: f.method, body: new FormData(f) })
+        .then(async response => {
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Pesan gagal dikirim.');
+            f.reset();
+            status.textContent = 'Pesan berhasil dikirim. Makasih udah menghubungi gua!';
+        })
+        .catch(error => {
+            console.error('Web3Forms submission failed:', error);
+            status.textContent = 'Pesan belum berhasil dikirim. Coba lagi sebentar lagi, ya.';
+        })
+        .finally(() => { submit.disabled = false });
 };
 // menu / nav
 const bg = $('#bg'), mm = $('#mm'); let menuFocus = null;
